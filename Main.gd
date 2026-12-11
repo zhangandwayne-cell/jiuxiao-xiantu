@@ -120,7 +120,8 @@ func render():
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation",9)
 	scroll.add_child(column)
-	label("九霄仙途　·　青崖初剑",25,"#efd39c")
+	label("山海玄天　·　御剑宗篇",25,"#efd39c")
+	label("青崖初剑",18)
 	var realm = "尚未入门" if not s.qi else "炼气"+CN[s.qi]+"层"
 	label("Lv.%d　%s　气血 %d/%d" % [level(),realm,s.hp,max_hp()])
 	if foe < 0:
