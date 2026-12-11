@@ -1,6 +1,6 @@
 config_version=5
 [application]
-config/name="山海玄天"
+config/name="shanhaixuantian"
 config/icon="res://assets/icon.png"
 run/main_scene="res://Main.tscn"
 config/features=PackedStringArray("4.7","GL Compatibility")
