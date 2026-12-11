@@ -1,0 +1,15 @@
+[Unit]
+Description=Jiuxiao Xiantu shared mountain hunt
+After=network.target
+[Service]
+DynamicUser=yes
+StateDirectory=jiuxiao-world
+WorkingDirectory=/var/lib/jiuxiao-world
+ExecStart=/usr/bin/python3 /opt/jiuxiao-world/world.py --port 9181
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+[Install]
+WantedBy=multi-user.target

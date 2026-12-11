@@ -20,6 +20,13 @@ var cooldown = 0
 var column: VBoxContainer
 var scroll: ScrollContainer
 var pending = ""
+var online_request: HTTPRequest
+var online_timer: Timer
+var online_data = {}
+var online_error = ""
+var online_busy = false
+var device_token = ""
+const WORLD_URL = "https://play.wushanlingqi.com/jiuxiao"
 
 func _ready():
 	var cfg = ConfigFile.new()
@@ -29,6 +36,20 @@ func _ready():
 	theme_data.default_font = load("res://assets/chinese.otf")
 	theme_data.default_font_size = 16
 	theme = theme_data
+	device_token = s.get("online_token", "")
+	if device_token.is_empty():
+		device_token = Crypto.new().generate_random_bytes(32).hex_encode()
+		s["online_token"] = device_token
+		persist()
+	online_request = HTTPRequest.new()
+	online_request.timeout = 7
+	add_child(online_request)
+	online_request.request_completed.connect(online_done)
+	online_timer = Timer.new()
+	add_child(online_timer)
+	online_timer.wait_time = 5
+	online_timer.timeout.connect(poll_world)
+	online_timer.start()
 	render()
 
 func level():
@@ -84,6 +105,7 @@ func banner(asset):
 
 func render():
 	for child in get_children():
+		if child == online_request or child == online_timer: continue
 		remove_child(child)
 		child.queue_free()
 	var margin = MarginContainer.new()
@@ -104,16 +126,18 @@ func render():
 	if foe < 0:
 		var tabs = HBoxContainer.new()
 		column.add_child(tabs)
-		for tab in ["山门","工坊","装备"]:
+		for tab in ["山门","工坊","装备","同服"]:
 			button(tabs,tab,open_page.bind(tab),page==tab)
 	label(notice,15,"#e3c48e")
 	if foe >= 0: battle_view()
+	elif page == "同服": online_view()
 	elif page == "工坊": workshop()
 	elif page == "装备": inventory()
 	else: mountain()
 
 func open_page(tab):
 	page = tab
+	if tab == "同服": poll_world()
 	pending = ""
 	render()
 
@@ -290,3 +314,38 @@ func equip(slot,rank_idx):
 	s.gear[slot] = rank_idx+1
 	s.hp = mini(s.hp,max_hp())
 	refresh("已穿戴"+GEAR[slot][rank_idx]+"。")
+
+func online_view():
+	label("同服猎妖 · 青崖山",22)
+	banner("elk")
+	if not online_error.is_empty(): label(online_error)
+	if online_data.has("hp"):
+		label("第%d轮　灵鹿气血 %d/120" % [int(online_data.wave),int(online_data.hp)])
+		label("在线修士 %d　累计贡献 %d" % [int(online_data.online),int(online_data.score)])
+		label(str(online_data.get("message","")))
+	else: label("正在联络香港服，可返回山门继续修行。")
+	button(column,"合力出剑",contact_world.bind(true),not s.qi or online_busy or online_data.get("hp",0)<=0)
+
+func poll_world():
+	if page == "同服": contact_world(false)
+
+func contact_world(attack):
+	if online_busy: return
+	online_busy = true
+	var route = "/strike" if attack else "/world"
+	var method = HTTPClient.METHOD_POST if attack else HTTPClient.METHOD_GET
+	var err = online_request.request(WORLD_URL+route,["Authorization: Bearer "+device_token],method)
+	if err != OK:
+		online_busy = false
+		online_error = "香港服连接失败，稍后自动重试。"
+
+func online_done(result, code, _headers, body):
+	online_busy = false
+	var data = JSON.parse_string(body.get_string_from_utf8()) if result==HTTPRequest.RESULT_SUCCESS and code==200 else null
+	if data is Dictionary and data.has("hp"):
+		online_data = data
+		online_error = ""
+	else:
+		online_data = {}
+		online_error = "香港服暂时无法连接，稍后自动重试。"
+	if page=="同服": render()
